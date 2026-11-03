@@ -121,17 +121,17 @@ The spec in [`spec/DOTGUI.md`](spec/DOTGUI.md) is the normative reference. RFCs 
 ## Quick look
 
 ```xml
-<gui version="0.2" name="Profile">
+<gui version="0.4.4" name="Profile">
   <tokens>
     <color name="primary" value="#007AFF" />
     <number name="radius-card" value="12" />
   </tokens>
   <col fill="#F2F2F7" gap="16" p="24">
     <row gap="12" fill="#FFFFFF" radius="$radius-card" p="16">
-      <img src="$avatar" w="48" h="48" radius="24" fit="cover" />
+      <img src="assets/avatar.webp" w="48" h="48" radius="24" fit="cover" />
       <col gap="4">
-        <text value="Jane Smith" font-family="Inter" font-size="17" font-weight="600" color="#1C1C1E" />
-        <text value="@janesmith" font-family="Inter" font-size="14" font-weight="400" color="#6E6E73" />
+        <text value="Jane Smith" font-family="Inter" font-size="17" font-weight="600" fill="#1C1C1E" />
+        <text value="@janesmith" font-family="Inter" font-size="14" font-weight="400" fill="#6E6E73" />
       </col>
     </row>
   </col>
@@ -145,21 +145,23 @@ The spec in [`spec/DOTGUI.md`](spec/DOTGUI.md) is the normative reference. RFCs 
 Every `.gui` file declares which version of the spec it targets:
 
 ```xml
-<gui version="0.2" name="Checkout">
+<gui version="0.4.4" name="Checkout">
   ...
 </gui>
 ```
 
-`version="0.2"` is the current working version. Minor versions keep incrementing pre-1.0 as breaking changes land — v1.0 is a bar (the format is solid and stops moving), not a fixed next step.
+`version="0.4.4"` is the current version. A file declares the full point version, because each point release is one RFC (see the [RFC index](rfcs/README.md#format-versions)). Minor versions keep incrementing pre-1.0 as breaking changes land — v1.0 is a bar (the format is solid and stops moving), not a fixed next step.
 
 | Version | Status | Notes |
 |---|---|---|
 | `0.1` | Stable | Initial format design. XML over JSON, package format, token system, layout sugar tags, component/instance system. |
-| `0.2` | Current (in progress) | Layout API overhaul: unified sizing, 9-point align, gap/padding model, absolute children, complete paint and stroke model, text fidelity, effects, vector shapes, assets, grid system, component prop types. Also lands the `role=` semantic vocabulary and the CCAC quality-scoring model. |
-| `0.3` | In progress | Vocabulary and primitives, complete visual-export fidelity, grid system, component prop types, provenance — and the package model ([RFC-0042](rfcs/0042-multi-document-packages.md) multi-document packages, [RFC-0043](rfcs/0043-standalone-guix.md) standalone `.guix`, [RFC-0044](rfcs/0044-slots.md) slots). |
+| `0.2` | Stable | Layout API overhaul: unified sizing, 9-point align, gap/padding model, absolute children. Also lands the `role=` semantic vocabulary and the CCAC quality-scoring model. |
+| `0.3` | Stable (`0.3.11`) | Vocabulary and primitives, complete visual-export fidelity, grid system, component prop types, provenance — and the package model ([RFC-0042](rfcs/0042-multi-document-packages.md) multi-document packages, [RFC-0043](rfcs/0043-standalone-guix.md) standalone `.guix`, [RFC-0044](rfcs/0044-slots.md) slots). |
+| `0.4` | Current (`0.4.4`) | Libraries: folder-form packages ([RFC-0054](rfcs/0054-folder-form-packages.md)), the library directory ([RFC-0055](rfcs/0055-library-directory.md)), describing library items ([RFC-0057](rfcs/0057-describing-library-items.md)), linked libraries ([RFC-0056](rfcs/0056-linked-libraries.md)). |
+| `0.5` | Next | Describe, don't run: motion, connections, screen and scroll ([RFC-0045](rfcs/0045-describe-dont-run.md), [RFC-0048](rfcs/0048-motion.md), [RFC-0049](rfcs/0049-connections.md), [RFC-0050](rfcs/0050-screen-and-scroll.md)). |
 | `0.n` | As needed | Pre-1.0 breaking changes are free. Versions keep incrementing until the format is proven solid. |
 | `1.0` | Planned | First public stable release. Full design-tool layer coverage. Semver applies from this point. |
-| `2.0` | Future | Scroll, overlays, runtime interactions. |
+| `2.0` | Future | Runtime interactions — running them, not just describing them (see [RFC-0045](rfcs/0045-describe-dont-run.md)). |
 
 ---
 

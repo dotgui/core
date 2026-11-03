@@ -106,7 +106,7 @@ The `preview.webp` is not decoration — it is the face of the file. Before any 
 The root element is `<gui>`. Everything else is a child.
 
 ```xml
-<gui version="0.2" name="Checkout">
+<gui version="0.4.4" name="Checkout">
   <tokens>
     <color name="primary" value="#007AFF" />
     <number name="space-md" value="16" />
