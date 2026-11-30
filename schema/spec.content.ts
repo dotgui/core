@@ -69,26 +69,44 @@ export const specContent: ContentEntry[] = [
     slug: 'package', name: '.gui package', kind: 'concept', category: 'Format', summary: 'file format',
     source: 'content',
     attributes: [
-      { name: 'design.guix', type: 'entry', description: 'The UI markup — always this name inside the package.' },
-      { name: 'preview.webp', type: 'entry', description: 'Thumbnail for visual verification before opening.' },
-      { name: 'assets/', type: 'entry', description: 'Embedded WebP images and SVG vectors.' }
+      { name: '*.guix', type: 'entry', description: 'One document = exactly one screen with one layout root. A package holds one or many, flat at its root. design.guix is the conventional name for a single document, not a reserved one (RFC-0042).' },
+      { name: 'library.guix', type: 'entry', description: 'Optional, the one reserved name: never a screen. Its declarations (everything above its layout root) are shared with every document; its own layout root is its style guide (RFC-0042).' },
+      { name: 'library/', type: 'entry', description: 'Alternative to library.guix: a directory whose .guix files together form the one library. Never both (RFC-0055).' },
+      { name: 'preview.webp', type: 'entry', description: 'The face of the package: a thumbnail, or a contact sheet of the documents in order.' },
+      { name: 'assets/', type: 'entry', description: 'Images and vectors, shared by every document and referenced as assets/name.' }
     ],
     description: [
-      'A .gui file is a ZIP package. The markup, design tokens, font declarations, binary assets, and a preview thumbnail all live in one self-contained file.',
-      'A directory named *.gui holding the same entries is the same package: the ZIP is for sending, the directory for working on. Conversion changes no byte; dotfiles and anything outside the package\'s entries are ignored and reported (RFC-0054).',
-      'The package library is library.guix or a library/ directory whose .guix files together form it — never both. Subfolders carry no meaning; a name declared in two library files is an error (RFC-0055).',
-      'Internally, the markup lives as design.guix — an implementation detail never surfaced to the outside. A program distinguishing a package from a raw markup string uses magic bytes: ZIP starts with PK, markup starts with <.'
+      'A .gui file is a package: its documents (.guix markup), an optional library, a preview thumbnail and an assets/ folder. It is the form you hand to someone; it is complete and renders with no network.',
+      'One package, one or many screens (RFC-0042). A single-document package is unchanged since 0.1. A multi-document package lists its screens flat at the root; their order is the lexical sort of the filenames, so prefix them (01-welcome.guix, 02-signup.guix) when order matters. A consumer lists the package to find out what it holds. Every document in a multi-document package declares 0.3 or higher.',
+      'Shared declarations live in library.guix (or a library/ directory, RFC-0055). Resolution is implicit: a token, style or component a document does not declare resolves to the library, with no import to write. A name found in neither is an error, and a document redeclaring a library name is an error, not an override.',
+      'A package may be a ZIP or a directory named *.gui holding the same entries (RFC-0054). The ZIP is for sending, the directory for working on in an editor, an agent or git. Converting changes no byte; dotfiles and anything else are ignored and reported.',
+      'A bare .guix document is also a first-class form, for serving rather than sending (RFC-0043): exactly one screen, no preview, and assets only as absolute https URLs, because there is no package for assets/ to be relative to. It needs no flag; a document that declares everything it uses and links only absolute URLs is standalone. It becomes a package when it needs a local asset or a second screen. It declares 0.3 or higher.',
+      'Tools tell a package from bare markup by its first bytes: a ZIP starts with PK, markup with <.'
     ],
-    exampleLabel: 'Package structure', exampleMode: 'plain',
-    example: `checkout.gui  (ZIP)
+    note: 'data: URIs are never allowed as an asset reference, in a package or standalone, at any size (RFC-0043). Inlined bytes cost an agent the tokens the package exists to save.',
+    exampleLabel: 'Three valid shapes', exampleMode: 'plain',
+    example: `checkout.gui            one screen
 ├── design.guix
 ├── preview.webp
 └── assets/
-    ├── hero.webp
-    └── icon-close.svg`,
-    related: ['gui', 'assets', 'fonts'],
+    └── hero.webp
+
+onboarding.gui          many screens
+├── 01-welcome.guix
+├── 02-signup.guix
+├── library.guix        shared declarations
+├── preview.webp
+└── assets/
+    └── logo.svg
+
+checkout.guix           standalone, served
+                        (assets are https URLs)`,
+    related: ['gui', 'library', 'assets'],
     faq: [
-      { q: 'Is a .gui file just XML?', a: 'No — a .gui file is a ZIP package whose markup (design.guix) is XML, alongside a preview thumbnail and an assets/ folder. A raw XML string is also valid input; tools tell them apart by magic bytes (ZIP starts with PK, markup with <).' }
+      { q: 'Is a .gui file just XML?', a: 'No. A .gui file is a package (a ZIP, or a folder named *.gui) holding one or more .guix XML documents, an optional library.guix, a preview thumbnail and an assets/ folder. A bare .guix document is also valid on its own when it has one screen and only absolute asset URLs. Tools tell them apart by their first bytes: PK for a ZIP, < for markup.' },
+      { q: 'Can one .gui file hold several screens?', a: 'Yes, since 0.3 (RFC-0042). Each screen is its own .guix document at the package root, ordered by filename, and they share tokens, styles and components through an optional library.guix. One document is always exactly one screen.' },
+      { q: 'When should I use a standalone .guix instead of a .gui package?', a: 'Use a standalone .guix to serve one screen at a URL so an agent or browser can fetch and read it directly; its images must be absolute https URLs. Use a .gui package to hand a design to someone: it carries its assets, any number of screens and a preview, and works offline.' },
+      { q: 'Can a .gui file use a design system from another file?', a: 'Yes, since 0.4.4 (RFC-0056). A <library> block holds a copy of another package\'s declarations and records where they came from. Renderers never fetch it, so the file still renders offline.' }
     ]
   },
   {
@@ -109,7 +127,7 @@ export const specContent: ContentEntry[] = [
       'platform and source describe the document itself and belong to it alone: in a multi-document package each document, library.guix included, carries its own. There is no <meta> block; files written before 0.3.6 that carry one keep working.'
     ],
     exampleLabel: 'Example',
-    example: `<gui version="0.3" name="Checkout" platform="ios">
+    example: `<gui version="0.4.4" name="Checkout" platform="ios">
   <tokens>
     <color name="primary" value="#007AFF" />
   </tokens>
@@ -137,14 +155,14 @@ export const specContent: ContentEntry[] = [
     note: 'Default to <col> — it cannot clip content. <frame> children are absolutely positioned. <col> children flow vertically.',
     exampleLabel: 'Both patterns',
     example: `<!-- content-driven: h absent, hugs children -->
-<gui version="0.2" name="Feed">
+<gui version="0.4.4" name="Feed">
   <col w="390" fill="#fff" gap="0">
     ...
   </col>
 </gui>
 
 <!-- fixed artboard: h required, children absolute -->
-<gui version="0.2" name="Splash">
+<gui version="0.4.4" name="Splash">
   <frame w="390" h="844" fill="#000">
     <img x="0" y="0" src="assets/bg.webp" w="390" h="844" fit="cover" />
     <text x="24" y="720" value="Welcome" font-size="32"
@@ -253,11 +271,14 @@ export const specContent: ContentEntry[] = [
     attributes: [
       { name: 'assets/img.webp', type: 'pattern', description: 'Embedded raster (default for all exports).' },
       { name: 'assets/icon.svg', type: 'pattern', description: 'Embedded vector artwork.' },
-      { name: 'https://…', type: 'pattern', description: 'External URL — fallback only.' }
+      { name: 'https://…', type: 'pattern', description: 'Absolute URL. A fallback inside a package; the only form in a standalone .guix (RFC-0043).' },
+      { name: 'data:…', type: 'pattern', description: 'Never allowed, at any size (RFC-0043).' }
     ],
     description: [
       'Images and vector artwork are embedded in assets/ and referenced inline via src — no declaration block, no $id indirection.',
-      'All raster images are converted to WebP at 0.85 quality by the Figma plugin. External URLs are a fallback only. If a URL reference fails to load, the renderer shows an asset not loaded error state — no silent failure.'
+      'All raster images are converted to WebP at 0.85 quality by the Figma plugin. External URLs are a fallback only. If a URL reference fails to load, the renderer shows an asset not loaded error state — no silent failure.',
+      'In a multi-document package, assets/ is shared at the package root: every document references the same entry, and producers deduplicate identical bytes (RFC-0042).',
+      'A standalone .guix has no assets/ folder, so a relative path like assets/hero.webp is an error there, not a missing image; its assets are absolute URLs. A data: URI is never an asset reference, in either form (RFC-0043). A host program may still hand a renderer a pre-resolved asset map at runtime; that never travels in the file.'
     ],
     exampleLabel: 'Example',
     example: `<img src="assets/hero.webp" w="390" h="240" fit="cover" />
@@ -545,12 +566,13 @@ export const specContent: ContentEntry[] = [
     slug: 'appearance', tag: 'appearance', name: '<appearance>', kind: 'tag', category: 'Appearance', summary: 'paint & effects stack',
     source: 'content',
     attributes: [
-      { name: '<fill>', type: 'child', description: 'color, linear-gradient, radial-gradient, angular-gradient, image.' },
+      { name: '<fill>', type: 'child', description: 'type: color, linear-gradient, radial-gradient, angular-gradient, image. Per paint: value, src, fit (cover, contain, crop, tile, fill, none), opacity, blend, visible; crop takes x y w h (RFC-0024).' },
       { name: '<border>', type: 'child', description: 'color, w, align (inside/center/outside), style, dash, cap, join.' },
       { name: '<effect>', type: 'child', description: 'drop-shadow, inner-shadow, layer-blur, background-blur, glass.' }
     ],
     description: [
       "A non-layout child that describes the parent's complete paint and effect stack. Used when a node has multiple fills, complex borders, or multiple effects.",
+      'A single paint stays on the compact fill attribute. A <fill> stack is for several paints, image paints, or a paint with its own opacity or blend: later fills paint above earlier ones, and each is composited once (RFC-0024).',
       'All three stacks — fills, borders, effects — are ordered in document order. When <appearance> contains at least one <border>, the border shorthand on the parent is ignored.',
       'Outlines are border — the shorthand, its longhands, or <border> entries here. <border> belongs inside <appearance>, never directly in a node, and there is no stroke attribute or <stroke> entry (RFC-0022).'
     ],
