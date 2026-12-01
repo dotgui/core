@@ -1,0 +1,63 @@
+# Turns a pushed version tag into a GitHub Release, so dotgui.org can announce it.
+# The Release notes are the annotated tag's message (or, for a lightweight tag,
+# the tagged commit's message). Keep the first paragraph to one plain-English
+# sentence: the dotgui.org banner shows the Release title plus that sentence.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+      TITLE_PREFIX: '.gui format'
+      WEBSITE_DISPATCH_TOKEN: ${{ secrets.WEBSITE_DISPATCH_TOKEN }}
+    steps:
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "A Release for $TAG already exists; leaving it alone."
+            exit 0
+          fi
+
+          # Annotated tag -> its message; lightweight tag -> the commit's message.
+          read -r type sha < <(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq '.object.type + " " + .object.sha')
+          if [ "$type" = "tag" ]; then
+            gh api "repos/$GH_REPO/git/tags/$sha" --jq .message > raw.md
+          else
+            gh api "repos/$GH_REPO/git/commits/$sha" --jq .message > raw.md
+          fi
+
+          # Drop co-author trailers and any tag signature, trim trailing blank lines.
+          awk '/^-----BEGIN [A-Z ]*SIGNATURE-----/ { exit }
+               tolower($0) ~ /^[ \t]*co-authored-by:/ { next }
+               NF { while (n > 0) { print ""; n-- } print; next }
+               { n++ }' raw.md > notes.md
+          [ -s notes.md ] || echo "Release $TAG." > notes.md
+
+          flags=()
+          case "$TAG" in *-*) flags+=(--prerelease) ;; esac
+
+          gh release create "$TAG" --verify-tag \
+            --title "$TITLE_PREFIX ${TAG#v}" \
+            --notes-file notes.md "${flags[@]}"
+
+      # Tells dotgui.org to refresh its release banner now. Needs a token that can
+      # reach dotgui/website (the built-in token can't); without the secret the
+      # site still picks the Release up on its twice-daily check.
+      - name: Notify dotgui.org
+        if: env.WEBSITE_DISPATCH_TOKEN != ''
+        env:
+          GH_TOKEN: ${{ env.WEBSITE_DISPATCH_TOKEN }}
+        run: gh api repos/dotgui/website/dispatches -f event_type=release-published
