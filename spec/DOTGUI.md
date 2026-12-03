@@ -88,6 +88,64 @@ A package may also be a **directory whose name ends in `.gui`**, holding exactly
 
 The package library may be one file, `library.guix`, or a directory, `library/`, whose `.guix` files together form the one library — never both ([RFC-0055](../rfcs/0055-library-directory.md)). Subfolders are organisation only, a name declared in two library files is an error naming both, and every file in a package with `library/` declares 0.4.2 or higher. The recommended layout is `library/tokens.guix`, `library/styles.guix` and one `library/components/<name>.guix` per component.
 
+### Multi-document packages
+
+A package may carry one document or many ([RFC-0042](../rfcs/0042-multi-document-packages.md)). **One `.guix` document is exactly one screen, with exactly one root layout node**; everything else is container structure.
+
+```
+onboarding.gui
+├── 01-welcome.guix
+├── 02-signup.guix
+├── 03-verify.guix
+├── library.guix          ← optional: shared declarations
+├── preview.webp          ← contact sheet of the documents in order
+└── assets/
+    └── logo.svg
+```
+
+- Documents sit flat at the package root. One is single-document, more than one is multi-document; a consumer lists the package to find out. `design.guix` is the conventional name for a single document, not a reserved one.
+- Order is the lexical sort of the filenames, so prefix them where order matters.
+- `library.guix` (or `library/`) is the one reserved name and never a screen. Everything above its layout root is shared with every document; its own layout root is local and makes a natural style guide.
+- Resolution is implicit: a name a document does not declare resolves to the library. A name found in neither is an error, and redeclaring a library name is an error, not an override.
+- `assets/` is shared at the package root and deduplicated across documents.
+- Every document in a multi-document package declares `0.3` or higher.
+
+#### The board
+
+The screens of a package sit on one shared canvas, the **board** ([RFC-0058](../rfcs/0058-board-placement.md)). A document's root layout node may say where its screen sits, with the same `x`/`y` every frame child uses:
+
+```xml
+<!-- 02-signup.guix -->
+<gui version="0.4.5" name="Sign up">
+  <col x="490" y="0" w="390"> … </col>
+</gui>
+```
+
+- **A screen's box** is its root's `x`, `y`, `w`, and its height as rendered (a `<frame>`'s fixed `h`, or a `<col>`'s content height). Negative values are allowed.
+- **Optional.** With no position, screens sit in one row in document order, tops at `y = 0`, the first at `x = 0`, each **100** to the right of the previous one. Absent is not `0 0`.
+- **Both or neither.** `x` without `y` (or the reverse) is a lint error, and the screen is treated as unplaced.
+- **No overlap.** Screens may touch, never overlap; overlap is a lint error. Every consumer resolves the board the same way: placed screens in document order keep their spot unless they overlap one already settled, then slide right to the rightmost overlapped edge plus 100, until clear; unplaced screens follow in one row to the right of everything settled, tops at the topmost settled edge, 100 apart. A valid board comes out unchanged.
+- **Who writes.** Viewers never write. An editor writes nothing on open; on the first change to the board it writes every document's position as shown, then only the screens that move. Agents may leave positions out.
+- **Ignored where there is no board:** a screen drawn on its own, a package of one document, a standalone `.guix`. `x`/`y` on the library's root is a warning — the library is not on the board.
+- **Position, not tool state.** Each screen file stores its own position; there is no board file. Viewport, zoom, selection, and board labels stay out.
+- **Not carried across tools.** Importers and exporters neither write nor read board position: another tool's canvas position does not mean the same thing. Imported screens arrive unplaced.
+
+### Standalone `.guix`
+
+A bare `.guix` document is a first-class distribution form ([RFC-0043](../rfcs/0043-standalone-guix.md)). The package is for handing a design to someone; the standalone document is for serving one screen at a URL, where an agent can `GET` and read it.
+
+| | `.gui` package | standalone `.guix` |
+|---|---|---|
+| Contains | documents, library, assets, preview | one document |
+| Screens | one or many | exactly one |
+| Assets | local, in `assets/` | absolute URLs only |
+| Offline | yes | no, assets are fetched |
+
+- A standalone document may not reference a local asset path: `src="assets/hero.webp"` is an error there, not a missing image.
+- **`data:` URIs are never an asset reference**, in a package or standalone, at any size. (A host program may still hand a renderer a pre-resolved asset map at runtime.)
+- There is no flag and no preview. A document that declares everything it uses and references only absolute URLs is standalone.
+- It becomes a package when it needs a local asset or a second screen. It declares `0.3` or higher.
+
 ### Package Structure
 
 ```
@@ -106,7 +164,7 @@ The `preview.webp` is not decoration — it is the face of the file. Before any 
 The root element is `<gui>`. Everything else is a child.
 
 ```xml
-<gui version="0.2" name="Checkout">
+<gui version="0.4.4" name="Checkout">
   <tokens>
     <color name="primary" value="#007AFF" />
     <number name="space-md" value="16" />
@@ -127,8 +185,12 @@ The root element is `<gui>`. Everything else is a child.
 
 | Attr | Description |
 |---|---|
-| `version` | Spec version (`0.2`) |
+| `version` | Spec version: a chapter (`0.4`) or a point in it (`0.4.4`). Consumers refuse a version newer than they read. |
 | `name` | Screen or layer name |
+| `platform` | Intended platform: `ios`, `android`, `web`, `desktop`, … Describes intent only ([RFC-0036](../rfcs/0036-gui-meta-block.md)) |
+| `source` | The tool that exported the file; exporters only ([RFC-0036](../rfcs/0036-gui-meta-block.md)) |
+| `uid` / `release` | A library package's identity and release ([RFC-0056](../rfcs/0056-linked-libraries.md)) |
+| `template` | This document is a starting point to copy, not a screen to ship ([RFC-0057](../rfcs/0057-describing-library-items.md)) |
 
 ### Root Canvas
 
@@ -140,6 +202,8 @@ The first layout tag under `<gui>` defines the canvas. Two patterns:
 | `<frame w="390" h="844">` | Fixed artboard, Figma export | required |
 
 `<frame>` children are absolutely positioned. `<col>` children flow vertically. Default to `<col>` — it cannot clip content.
+
+In a package of several screens the root may also carry `x`/`y`: where the screen sits on the board (see *The board*). Drawn on its own, a screen ignores it.
 
 ### Colors and dimensions
 
@@ -1132,31 +1196,23 @@ Each rule lives in its own TypeScript file under `gui-optimizer/src/rules/`. The
 
 Adding, removing, or reordering rules is a one-line change in `index.ts`.
 
-### dotgui-render
+### @dotgui/render
 
-A standalone TypeScript library with zero dependencies. Takes a `.gui` document string and renders it into a live DOM container.
+The renderer: `.gui` drawn by Rust ([dotgui/render](https://github.com/dotgui/render)), compiled to WebAssembly for Node and the browser. Every tool (the CLI, `@dotgui/embed`, agent previews) draws with it, so a file looks the same everywhere. It reads packages and bare `.guix` alike, every document in a package, and refuses a version newer than it reads.
 
-```typescript
-import { render } from 'dotgui-render'
-
-const setZoom = render(guiCode, containerEl)
-setZoom?.(1)   // fit to container
-setZoom?.(2)   // 2× zoom
+```js
+// Node / Bun: rasterize
+import { screenshot } from '@dotgui/render/node'
+const { image } = await screenshot(guiBytes, { format: 'webp', scale: 2 })
 ```
 
-With a pre-built asset map (package caller resolves `assets/` paths to data URLs before passing in):
-
-```typescript
-const assetMap = {
-  'assets/hero.webp': 'data:image/webp;base64,...',
-  'assets/logo.svg': 'data:image/svg+xml;base64,...',
-}
-render(guiCode, containerEl, assetMap)
+```html
+<!-- Browser: draw live -->
+<script type="module">import '@dotgui/render/canvas'</script>
+<gui-canvas src="checkout.gui"></gui-canvas>
 ```
 
-The renderer handles: auto-layout (flex and grid), absolute positioning, gradients, shadows, blur effects, blend modes, image fills with crop/fit modes, raster and SVG assets via `<img>`, `<rect>` / `<ellipse>` / `<line>` geometry tags, ordered border stacks (including per-side borders), mixed-style text, font loading (Google Fonts), and zoom via CSS `zoom`. Text rendering includes variable font axes (`font-variation-settings`), OpenType features (`font-feature-settings`), baseline shift, decoration color/style/thickness, list markers, and overflow control.
-
-Returns a zoom setter or `null` if parsing fails.
+`<gui-canvas>` draws in a shared worker and lays a transparent layer of the document's text, image `alt`s and `role=`s over the canvas, so screen readers, find-in-page and search engines read what it shows. Modes switch with `el.mode = { theme: 'dark' }`.
 
 ---
 
@@ -1196,23 +1252,17 @@ The optimizer's job is structural cleanup, not interpretation. Interpretation is
 
 ---
 
-## What's in v1.0
+## Versions
 
-- `.gui` format spec with full Figma layer coverage
-- Figma plugin for export
-- `dotgui-render` renderer (TypeScript, zero deps)
-- `gui-optimizer` with 21 rules across 8 passes
-- Inline and packaged export formats
-- Asset deduplication and WebP conversion
-- `<component>`, `<component-set>`, and `<instance>` — component definitions and reuse
+The format grows one chapter per minor version and one accepted RFC per point release; the full ladder and every decision, including the rejected ones, live in [rfcs/README.md](../rfcs/README.md).
 
-## Deferred to v2
+| Version | Chapter | Status |
+|---|---|---|
+| 0.1 | Initial format design | shipped |
+| 0.2 | Layout API overhaul | shipped |
+| 0.3 | Vocabulary, visual fidelity, grid, components, package model | shipped (0.3.11) |
+| 0.4 | Libraries: folders, split libraries, linking, board placement | shipped (0.4.5) |
+| 0.5 | Describe, don't run: motion and connections | next |
+| 1.0 | First stable release | when the format is solid |
 
-- `<scroll>` — scrollable containers
-- `<overlay>` / `<sheet>` — modal and bottom sheet layers
-- Semantic roles — `role="button|input|nav"`
-- ~~Named text style tokens~~ *(shipped in v1)*
-- Interactions and prototyping metadata
-- Platform and theme variants on root
-- W3C composite token types — `shadow`, `typography`, `border`
-- `gui-optimizer` style token resolution in the renderer (rule-08)
+1.0 is a bar, not a date: the format stays pre-1.0 until it describes what designers need and its conformance fixtures are solid.

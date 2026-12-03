@@ -2,7 +2,7 @@
 
 # .gui Element Reference
 
-Format version `0.4.4`. This reference is generated from the canonical spec — every element, attribute, type, and constraint is extracted from `kit/src/schema/types.ts`. For rationale and design philosophy, see [DOTGUI.md](DOTGUI.md).
+Format version `0.4.5`. This reference is generated from the canonical spec — every element, attribute, type, and constraint is extracted from `kit/src/schema/types.ts`. For rationale and design philosophy, see [DOTGUI.md](DOTGUI.md).
 
 ## Contents
 
@@ -50,36 +50,66 @@ Available on all layout, content, and geometry nodes.
 
 *file format*
 
-A .gui file is a ZIP package. The markup, design tokens, font declarations, binary assets, and a preview thumbnail all live in one self-contained file.
+A .gui file is a package: its documents (.guix markup), an optional library, a preview thumbnail and an assets/ folder. It is the form you hand to someone; it is complete and renders with no network.
 
-A directory named *.gui holding the same entries is the same package: the ZIP is for sending, the directory for working on. Conversion changes no byte; dotfiles and anything outside the package's entries are ignored and reported (RFC-0054).
+One package, one or many screens (RFC-0042). A single-document package is unchanged since 0.1. A multi-document package lists its screens flat at the root; their order is the lexical sort of the filenames, so prefix them (01-welcome.guix, 02-signup.guix) when order matters. A consumer lists the package to find out what it holds. Every document in a multi-document package declares 0.3 or higher.
 
-The package library is library.guix or a library/ directory whose .guix files together form it — never both. Subfolders carry no meaning; a name declared in two library files is an error (RFC-0055).
+Shared declarations live in library.guix (or a library/ directory, RFC-0055). Resolution is implicit: a token, style or component a document does not declare resolves to the library, with no import to write. A name found in neither is an error, and a document redeclaring a library name is an error, not an override.
 
-Internally, the markup lives as design.guix — an implementation detail never surfaced to the outside. A program distinguishing a package from a raw markup string uses magic bytes: ZIP starts with PK, markup starts with <.
+A package may be a ZIP or a directory named *.gui holding the same entries (RFC-0054). The ZIP is for sending, the directory for working on in an editor, an agent or git. Converting changes no byte; dotfiles and anything else are ignored and reported.
+
+A bare .guix document is also a first-class form, for serving rather than sending (RFC-0043): exactly one screen, no preview, and assets only as absolute https URLs, because there is no package for assets/ to be relative to. It needs no flag; a document that declares everything it uses and links only absolute URLs is standalone. It becomes a package when it needs a local asset or a second screen. It declares 0.3 or higher.
+
+Tools tell a package from bare markup by its first bytes: a ZIP starts with PK, markup with <.
+
+> data: URIs are never allowed as an asset reference, in a package or standalone, at any size (RFC-0043). Inlined bytes cost an agent the tokens the package exists to save.
 
 | Attribute | Type | Description |
 |---|---|---|
-| `design.guix` | `entry` | The UI markup — always this name inside the package. |
-| `preview.webp` | `entry` | Thumbnail for visual verification before opening. |
-| `assets/` | `entry` | Embedded WebP images and SVG vectors. |
+| `*.guix` | `entry` | One document = exactly one screen with one layout root. A package holds one or many, flat at its root. design.guix is the conventional name for a single document, not a reserved one (RFC-0042). |
+| `library.guix` | `entry` | Optional, the one reserved name: never a screen. Its declarations (everything above its layout root) are shared with every document; its own layout root is its style guide (RFC-0042). |
+| `library/` | `entry` | Alternative to library.guix: a directory whose .guix files together form the one library. Never both (RFC-0055). |
+| `preview.webp` | `entry` | The face of the package: a thumbnail, or a contact sheet of the documents in order. |
+| `assets/` | `entry` | Images and vectors, shared by every document and referenced as assets/name. |
 
-**Package structure**
+**Three valid shapes**
 
 ```xml
-checkout.gui  (ZIP)
+checkout.gui            one screen
 ├── design.guix
 ├── preview.webp
 └── assets/
-    ├── hero.webp
-    └── icon-close.svg
+    └── hero.webp
+
+onboarding.gui          many screens
+├── 01-welcome.guix
+├── 02-signup.guix
+├── library.guix        shared declarations
+├── preview.webp
+└── assets/
+    └── logo.svg
+
+checkout.guix           standalone, served
+                        (assets are https URLs)
 ```
 
 **Is a .gui file just XML?**
 
-No — a .gui file is a ZIP package whose markup (design.guix) is XML, alongside a preview thumbnail and an assets/ folder. A raw XML string is also valid input; tools tell them apart by magic bytes (ZIP starts with PK, markup with <).
+No. A .gui file is a package (a ZIP, or a folder named *.gui) holding one or more .guix XML documents, an optional library.guix, a preview thumbnail and an assets/ folder. A bare .guix document is also valid on its own when it has one screen and only absolute asset URLs. Tools tell them apart by their first bytes: PK for a ZIP, < for markup.
 
-*Related: [gui](#gui), [assets](#assets), [fonts](#fonts)*
+**Can one .gui file hold several screens?**
+
+Yes, since 0.3 (RFC-0042). Each screen is its own .guix document at the package root, ordered by filename, and they share tokens, styles and components through an optional library.guix. One document is always exactly one screen.
+
+**When should I use a standalone .guix instead of a .gui package?**
+
+Use a standalone .guix to serve one screen at a URL so an agent or browser can fetch and read it directly; its images must be absolute https URLs. Use a .gui package to hand a design to someone: it carries its assets, any number of screens and a preview, and works offline.
+
+**Can a .gui file use a design system from another file?**
+
+Yes, since 0.4.4 (RFC-0056). A <library> block holds a copy of another package's declarations and records where they came from. Renderers never fetch it, so the file still renders offline.
+
+*Related: [gui](#gui), [library](#library), [assets](#assets)*
 
 <a id="gui"></a>
 ### gui <sup>tag</sup>
@@ -92,7 +122,7 @@ platform and source describe the document itself and belong to it alone: in a mu
 
 | Attribute | Type | Description |
 |---|---|---|
-| `version` **(required)** | `string` | Spec version the document is written for: a chapter ("0.3") or a point in it ("0.3.4"). Consumers refuse a version newer than they read. Current: 0.4.4. |
+| `version` **(required)** | `string` | Spec version the document is written for: a chapter ("0.3") or a point in it ("0.3.4"). Consumers refuse a version newer than they read. Current: 0.4.5. |
 | `name` | `string` | Screen or layer name from the source design. |
 | `platform` | `string` | The platform the document is designed for. Open string; recommended: ios, android, web, desktop, tv, watch. Absent = unspecified — assume no default. Describes intent; changes nothing about how the document is drawn (RFC-0036). |
 | `source` | `string` | The tool that exported the file. Open string; recommended: figma, penpot, sketch, html. Exporters only — a file written by hand or by an AI omits it (RFC-0036). |
@@ -104,7 +134,7 @@ platform and source describe the document itself and belong to it alone: in a mu
 **Example**
 
 ```xml
-<gui version="0.3" name="Checkout" platform="ios">
+<gui version="0.4.4" name="Checkout" platform="ios">
   <tokens>
     <color name="primary" value="#007AFF" />
   </tokens>
@@ -128,6 +158,8 @@ platform and source describe the document itself and belong to it alone: in a mu
 
 The first layout tag under <gui> defines the canvas. Two patterns cover all cases.
 
+In a package of several screens, the root may also carry x and y: where the screen sits on the package's board (RFC-0058). Absent means auto-arranged; it is ignored when the screen is drawn on its own.
+
 > Default to <col> — it cannot clip content. <frame> children are absolutely positioned. <col> children flow vertically.
 
 | Attribute | Type | Description |
@@ -139,14 +171,14 @@ The first layout tag under <gui> defines the canvas. Two patterns cover all case
 
 ```xml
 <!-- content-driven: h absent, hugs children -->
-<gui version="0.2" name="Feed">
+<gui version="0.4.4" name="Feed">
   <col w="390" fill="#fff" gap="0">
     ...
   </col>
 </gui>
 
 <!-- fixed artboard: h required, children absolute -->
-<gui version="0.2" name="Splash">
+<gui version="0.4.4" name="Splash">
   <frame w="390" h="844" fill="#000">
     <img x="0" y="0" src="assets/bg.webp" w="390" h="844" fit="cover" />
     <text x="24" y="720" value="Welcome" font-size="32"
@@ -154,6 +186,10 @@ The first layout tag under <gui> defines the canvas. Two patterns cover all case
   </frame>
 </gui>
 ```
+
+**Where does a screen sit among the other screens of a package?**
+
+Since 0.4.5 (RFC-0058), x and y on a document's root layout node say where its top-left sits on the board. Both or neither: absent means the screen joins one row in filename order, 100 apart. Screens may touch but never overlap. Each screen file stores its own position; there is no board file.
 
 *Related: [gui](#gui), [col](#col), [frame](#frame)*
 
@@ -286,11 +322,16 @@ Images and vector artwork are embedded in assets/ and referenced inline via src 
 
 All raster images are converted to WebP at 0.85 quality by the Figma plugin. External URLs are a fallback only. If a URL reference fails to load, the renderer shows an asset not loaded error state — no silent failure.
 
+In a multi-document package, assets/ is shared at the package root: every document references the same entry, and producers deduplicate identical bytes (RFC-0042).
+
+A standalone .guix has no assets/ folder, so a relative path like assets/hero.webp is an error there, not a missing image; its assets are absolute URLs. A data: URI is never an asset reference, in either form (RFC-0043). A host program may still hand a renderer a pre-resolved asset map at runtime; that never travels in the file.
+
 | Attribute | Type | Description |
 |---|---|---|
 | `assets/img.webp` | `pattern` | Embedded raster (default for all exports). |
 | `assets/icon.svg` | `pattern` | Embedded vector artwork. |
-| `https://…` | `pattern` | External URL — fallback only. |
+| `https://…` | `pattern` | Absolute URL. A fallback inside a package; the only form in a standalone .guix (RFC-0043). |
+| `data:…` | `pattern` | Never allowed, at any size (RFC-0043). |
 
 **Example**
 
@@ -1095,13 +1136,15 @@ Also accepts all [shared attributes](#shared-attributes).
 
 A non-layout child that describes the parent's complete paint and effect stack. Used when a node has multiple fills, complex borders, or multiple effects.
 
+A single paint stays on the compact fill attribute. A <fill> stack is for several paints, image paints, or a paint with its own opacity or blend: later fills paint above earlier ones, and each is composited once (RFC-0024).
+
 All three stacks — fills, borders, effects — are ordered in document order. When <appearance> contains at least one <border>, the border shorthand on the parent is ignored.
 
 Outlines are border — the shorthand, its longhands, or <border> entries here. <border> belongs inside <appearance>, never directly in a node, and there is no stroke attribute or <stroke> entry (RFC-0022).
 
 | Attribute | Type | Description |
 |---|---|---|
-| `<fill>` | `child` | color, linear-gradient, radial-gradient, angular-gradient, image. |
+| `<fill>` | `child` | type: color, linear-gradient, radial-gradient, angular-gradient, image. Per paint: value, src, fit (cover, contain, crop, tile, fill, none), opacity, blend, visible; crop takes x y w h (RFC-0024). |
 | `<border>` | `child` | color, w, align (inside/center/outside), style, dash, cap, join. |
 | `<effect>` | `child` | drop-shadow, inner-shadow, layer-blur, background-blur, glass. |
 
