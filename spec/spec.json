@@ -1,6 +1,6 @@
 {
   "$generated": "DO NOT EDIT — run `bun run gen:spec` in the kit. Source: core/schema/types.ts + spec.content.ts",
-  "formatVersion": "0.4.4",
+  "formatVersion": "0.4.5",
   "categoryOrder": [
     "Format",
     "Metadata",
@@ -284,7 +284,7 @@
           "name": "version",
           "type": "string",
           "required": true,
-          "description": "Spec version the document is written for: a chapter (\"0.3\") or a point in it (\"0.3.4\"). Consumers refuse a version newer than they read. Current: 0.4.4."
+          "description": "Spec version the document is written for: a chapter (\"0.3\") or a point in it (\"0.3.4\"). Consumers refuse a version newer than they read. Current: 0.4.5."
         },
         {
           "name": "name",
@@ -350,7 +350,8 @@
       "category": "Format",
       "summary": "canvas patterns",
       "description": [
-        "The first layout tag under <gui> defines the canvas. Two patterns cover all cases."
+        "The first layout tag under <gui> defines the canvas. Two patterns cover all cases.",
+        "In a package of several screens, the root may also carry x and y: where the screen sits on the package's board (RFC-0058). Absent means auto-arranged; it is ignored when the screen is drawn on its own."
       ],
       "note": "Default to <col> — it cannot clip content. <frame> children are absolutely positioned. <col> children flow vertically.",
       "attributes": [
@@ -376,7 +377,12 @@
         "col",
         "frame"
       ],
-      "faq": [],
+      "faq": [
+        {
+          "q": "Where does a screen sit among the other screens of a package?",
+          "a": "Since 0.4.5 (RFC-0058), x and y on a document's root layout node say where its top-left sits on the board. Both or neither: absent means the screen joins one row in filename order, 100 apart. Screens may touch but never overlap. Each screen file stores its own position; there is no board file."
+        }
+      ],
       "hubHidden": false
     },
     {

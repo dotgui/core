@@ -59,7 +59,7 @@ export interface ContentEntry {
  * The spec point this content describes: the chapter and the last RFC landed
  * in it (see rfcs/README.md, Format Versions). Written into spec.json.
  */
-export const specFormatVersion = '0.4.4'
+export const specFormatVersion = '0.4.5'
 
 export const specCategoryOrder = ['Format', 'Metadata', 'Layout', 'Content', 'Geometry', 'Appearance']
 
@@ -150,9 +150,13 @@ checkout.guix           standalone, served
       { name: '<frame w="390" h="844">', type: 'pattern', description: 'Fixed artboard, Figma export. h required.' }
     ],
     description: [
-      'The first layout tag under <gui> defines the canvas. Two patterns cover all cases.'
+      'The first layout tag under <gui> defines the canvas. Two patterns cover all cases.',
+      'In a package of several screens, the root may also carry x and y: where the screen sits on the package\'s board (RFC-0058). Absent means auto-arranged; it is ignored when the screen is drawn on its own.'
     ],
     note: 'Default to <col> — it cannot clip content. <frame> children are absolutely positioned. <col> children flow vertically.',
+    faq: [
+      { q: 'Where does a screen sit among the other screens of a package?', a: 'Since 0.4.5 (RFC-0058), x and y on a document\'s root layout node say where its top-left sits on the board. Both or neither: absent means the screen joins one row in filename order, 100 apart. Screens may touch but never overlap. Each screen file stores its own position; there is no board file.' }
+    ],
     exampleLabel: 'Both patterns',
     example: `<!-- content-driven: h absent, hugs children -->
 <gui version="0.4.4" name="Feed">

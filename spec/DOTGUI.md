@@ -110,6 +110,26 @@ onboarding.gui
 - `assets/` is shared at the package root and deduplicated across documents.
 - Every document in a multi-document package declares `0.3` or higher.
 
+#### The board
+
+The screens of a package sit on one shared canvas, the **board** ([RFC-0058](../rfcs/0058-board-placement.md)). A document's root layout node may say where its screen sits, with the same `x`/`y` every frame child uses:
+
+```xml
+<!-- 02-signup.guix -->
+<gui version="0.4.5" name="Sign up">
+  <col x="490" y="0" w="390"> … </col>
+</gui>
+```
+
+- **A screen's box** is its root's `x`, `y`, `w`, and its height as rendered (a `<frame>`'s fixed `h`, or a `<col>`'s content height). Negative values are allowed.
+- **Optional.** With no position, screens sit in one row in document order, tops at `y = 0`, the first at `x = 0`, each **100** to the right of the previous one. Absent is not `0 0`.
+- **Both or neither.** `x` without `y` (or the reverse) is a lint error, and the screen is treated as unplaced.
+- **No overlap.** Screens may touch, never overlap; overlap is a lint error. Every consumer resolves the board the same way: placed screens in document order keep their spot unless they overlap one already settled, then slide right to the rightmost overlapped edge plus 100, until clear; unplaced screens follow in one row to the right of everything settled, tops at the topmost settled edge, 100 apart. A valid board comes out unchanged.
+- **Who writes.** Viewers never write. An editor writes nothing on open; on the first change to the board it writes every document's position as shown, then only the screens that move. Agents may leave positions out.
+- **Ignored where there is no board:** a screen drawn on its own, a package of one document, a standalone `.guix`. `x`/`y` on the library's root is a warning — the library is not on the board.
+- **Position, not tool state.** Each screen file stores its own position; there is no board file. Viewport, zoom, selection, and board labels stay out.
+- **Not carried across tools.** Importers and exporters neither write nor read board position: another tool's canvas position does not mean the same thing. Imported screens arrive unplaced.
+
 ### Standalone `.guix`
 
 A bare `.guix` document is a first-class distribution form ([RFC-0043](../rfcs/0043-standalone-guix.md)). The package is for handing a design to someone; the standalone document is for serving one screen at a URL, where an agent can `GET` and read it.
@@ -182,6 +202,8 @@ The first layout tag under `<gui>` defines the canvas. Two patterns:
 | `<frame w="390" h="844">` | Fixed artboard, Figma export | required |
 
 `<frame>` children are absolutely positioned. `<col>` children flow vertically. Default to `<col>` — it cannot clip content.
+
+In a package of several screens the root may also carry `x`/`y`: where the screen sits on the board (see *The board*). Drawn on its own, a screen ignores it.
 
 ### Colors and dimensions
 
@@ -1239,7 +1261,7 @@ The format grows one chapter per minor version and one accepted RFC per point re
 | 0.1 | Initial format design | shipped |
 | 0.2 | Layout API overhaul | shipped |
 | 0.3 | Vocabulary, visual fidelity, grid, components, package model | shipped (0.3.11) |
-| 0.4 | Libraries: folders, split libraries, linking | shipped (0.4.4) |
+| 0.4 | Libraries: folders, split libraries, linking, board placement | shipped (0.4.5) |
 | 0.5 | Describe, don't run: motion and connections | next |
 | 1.0 | First stable release | when the format is solid |
 

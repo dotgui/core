@@ -2,7 +2,7 @@
 
 # .gui Element Reference
 
-Format version `0.4.4`. This reference is generated from the canonical spec — every element, attribute, type, and constraint is extracted from `kit/src/schema/types.ts`. For rationale and design philosophy, see [DOTGUI.md](DOTGUI.md).
+Format version `0.4.5`. This reference is generated from the canonical spec — every element, attribute, type, and constraint is extracted from `kit/src/schema/types.ts`. For rationale and design philosophy, see [DOTGUI.md](DOTGUI.md).
 
 ## Contents
 
@@ -122,7 +122,7 @@ platform and source describe the document itself and belong to it alone: in a mu
 
 | Attribute | Type | Description |
 |---|---|---|
-| `version` **(required)** | `string` | Spec version the document is written for: a chapter ("0.3") or a point in it ("0.3.4"). Consumers refuse a version newer than they read. Current: 0.4.4. |
+| `version` **(required)** | `string` | Spec version the document is written for: a chapter ("0.3") or a point in it ("0.3.4"). Consumers refuse a version newer than they read. Current: 0.4.5. |
 | `name` | `string` | Screen or layer name from the source design. |
 | `platform` | `string` | The platform the document is designed for. Open string; recommended: ios, android, web, desktop, tv, watch. Absent = unspecified — assume no default. Describes intent; changes nothing about how the document is drawn (RFC-0036). |
 | `source` | `string` | The tool that exported the file. Open string; recommended: figma, penpot, sketch, html. Exporters only — a file written by hand or by an AI omits it (RFC-0036). |
@@ -158,6 +158,8 @@ platform and source describe the document itself and belong to it alone: in a mu
 
 The first layout tag under <gui> defines the canvas. Two patterns cover all cases.
 
+In a package of several screens, the root may also carry x and y: where the screen sits on the package's board (RFC-0058). Absent means auto-arranged; it is ignored when the screen is drawn on its own.
+
 > Default to <col> — it cannot clip content. <frame> children are absolutely positioned. <col> children flow vertically.
 
 | Attribute | Type | Description |
@@ -184,6 +186,10 @@ The first layout tag under <gui> defines the canvas. Two patterns cover all case
   </frame>
 </gui>
 ```
+
+**Where does a screen sit among the other screens of a package?**
+
+Since 0.4.5 (RFC-0058), x and y on a document's root layout node say where its top-left sits on the board. Both or neither: absent means the screen joins one row in filename order, 100 apart. Screens may touch but never overlap. Each screen file stores its own position; there is no board file.
 
 *Related: [gui](#gui), [col](#col), [frame](#frame)*
 
